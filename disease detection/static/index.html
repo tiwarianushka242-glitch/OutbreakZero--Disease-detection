@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OutbreakZero - Smart Community Health Monitoring & Early Warning System</title>
+  <meta name="description" content="OutbreakZero: AI-driven smart community health monitoring and early warning system for water-borne disease outbreaks in rural Northeast India.">
+  
+  <!-- Google Fonts: Inter & Outfit -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Leaflet GIS Map CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+  
+  <!-- Custom Stylesheet -->
+  <link rel="stylesheet" href="css/styles.css">
+  
+  <!-- Chart.js & Leaflet.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+</head>
+<body>
+
+  <!-- Top Navigation Header -->
+  <header class="top-header">
+    <div class="brand-wrapper">
+      <div class="brand-icon">🛡️</div>
+      <div class="brand-title">
+        <h1 id="app-title">OutbreakZero (আউটব্ৰেক জিৰ')</h1>
+        <p id="app-subtitle">Smart Community Health Monitoring & Early Warning System • Northeast India</p>
+      </div>
+    </div>
+    
+    <div class="header-controls">
+      <!-- Language Selector -->
+      <select id="lang-select" class="lang-selector" aria-label="Select Language">
+        <option value="en">English (English)</option>
+        <option value="as">অসমীয়া (Assamese)</option>
+        <option value="bn">বাংলা (Bengali)</option>
+        <option value="kha">Khasi (Meghalaya)</option>
+        <option value="mzo">Mizo (Mizoram)</option>
+        <option value="bod">Bodo (বড়ো)</option>
+        <option value="mni">Meitei (Manipuri)</option>
+        <option value="hi">हिन्दी (Hindi)</option>
+      </select>
+      
+      <!-- Offline / Online Sync Indicator -->
+      <div id="sync-status" class="sync-badge online" title="Status of connection to central server">
+        <span class="pulse-dot"></span>
+        <span id="sync-status-text">Server Online</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Navigation Tabs -->
+  <nav class="nav-tabs" role="tablist">
+    <button class="tab-btn active" data-tab="tab-dashboard" role="tab" aria-selected="true">
+      📊 <span id="nav-dashboard">Command Center</span>
+    </button>
+    <button class="tab-btn" data-tab="tab-asha" role="tab" aria-selected="false">
+      🩺 <span id="nav-asha">ASHA Field Portal</span>
+    </button>
+    <button class="tab-btn" data-tab="tab-simulation" role="tab" aria-selected="false">
+      🧠 <span id="nav-sim">AI Risk Simulator</span>
+    </button>
+    <button class="tab-btn" data-tab="tab-resources" role="tab" aria-selected="false">
+      📦 <span id="nav-resources">Emergency Supplies</span>
+    </button>
+    <button class="tab-btn" data-tab="tab-education" role="tab" aria-selected="false">
+      📢 <span id="nav-education">Hygiene & Awareness</span>
+    </button>
+  </nav>
+
+  <!-- Main Container -->
+  <main class="main-container">
+
+    <!-- Offline Notification Banner (Shown if device loses connection) -->
+    <div id="offline-banner" class="offline-banner" role="alert" style="display: none;">
+      <span>⚠️ <strong>Offline Mode Active:</strong> Reports are being safely stored locally in your device and will auto-sync when network is restored.</span>
+      <span id="queued-count-badge" style="background: rgba(0,0,0,0.3); padding: 0.2rem 0.6rem; border-radius: 9999px;">0 Queued</span>
+    </div>
+
+    <!-- Top Key Metrics / Surveillance Summary Grid -->
+    <section class="stats-grid" aria-label="Surveillance Metrics Overview">
+      <div class="stat-card">
+        <div class="stat-icon cyan">🌊</div>
+        <div class="stat-info">
+          <h3 id="stat-sources">8</h3>
+          <p id="lbl-monitored-sources">Monitored Water Points</p>
+        </div>
+      </div>
+      
+      <div class="stat-card">
+        <div class="stat-icon red">☣️</div>
+        <div class="stat-info">
+          <h3 id="stat-critical-sources">3</h3>
+          <p id="lbl-critical-sources">Contaminated Sources</p>
+        </div>
+      </div>
+      
+      <div class="stat-card">
+        <div class="stat-icon amber">🚨</div>
+        <div class="stat-info">
+          <h3 id="stat-alerts">3</h3>
+          <p id="lbl-active-alerts">Active Outbreak Warnings</p>
+        </div>
+      </div>
+      
+      <div class="stat-card">
+        <div class="stat-icon purple">📋</div>
+        <div class="stat-info">
+          <h3 id="stat-reports">5</h3>
+          <p id="lbl-symptom-cases">Symptom Cases Logged</p>
+        </div>
+      </div>
+      
+      <div class="stat-card">
+        <div class="stat-icon emerald">💊</div>
+        <div class="stat-info">
+          <h3 id="stat-ors">45,000</h3>
+          <p id="lbl-ors-stock">ORS Packets Stockpile</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 1: Command Dashboard & GIS Map -->
+    <div id="tab-dashboard" class="tab-pane active" role="tabpanel">
+      <div class="dashboard-grid">
+        
+        <!-- Left: Interactive GIS Map -->
+        <div class="card">
+          <div class="card-header">
+            <h2>🗺️ <span id="hdr-gis-map">Northeast Regional GIS Health Map</span></h2>
+            <div style="display: flex; gap: 0.5rem;">
+              <span class="alert-badge badge-safe">● Safe Water</span>
+              <span class="alert-badge badge-high">● Contaminated</span>
+              <span class="alert-badge badge-critical">● Outbreak Hotspot</span>
+            </div>
+          </div>
+          <div id="gis-map"></div>
+          <p style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.6rem;">
+            📍 Displays live telemetry from Jal Jeevan Mission piped lines, community ring wells, mountain springs, and PHCs across Northeast India.
+          </p>
+        </div>
+
+        <!-- Right: Real-time Outbreak Alerts & Broadcast Dispatch -->
+        <div class="card">
+          <div class="card-header">
+            <h2>🚨 <span id="hdr-alerts-feed">Active Early Warnings</span></h2>
+            <button class="btn btn-primary btn-sm" id="btn-manual-alert">➕ New Advisory</button>
+          </div>
+          <div id="alerts-container" class="alerts-list">
+            <!-- Dynamic Alert Cards rendered by app.js -->
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Disease Trends & Water Quality Analytics Charts -->
+      <div class="dashboard-grid">
+        <div class="card">
+          <div class="card-header">
+            <h2>📈 <span id="hdr-disease-trends">Weekly Symptom Trends in NER Districts</span></h2>
+            <select id="chart-district-filter" class="form-control" style="width: auto; padding: 0.3rem 0.6rem; font-size: 0.8rem;">
+              <option value="all">All NER Districts</option>
+              <option value="Kamrup Rural">Kamrup Rural (Assam)</option>
+              <option value="Majuli">Majuli Island (Assam)</option>
+              <option value="East Khasi Hills">East Khasi Hills (Meghalaya)</option>
+              <option value="West Tripura">West Tripura (Tripura)</option>
+            </select>
+          </div>
+          <div style="height: 280px; position: relative;">
+            <canvas id="symptomsChart"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>🧪 <span id="hdr-wqi-breakdown">Water Quality Index (WQI) by Source Type</span></h2>
+          </div>
+          <div style="height: 280px; position: relative;">
+            <canvas id="wqiChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: ASHA Worker & Community Field Portal -->
+    <div id="tab-asha" class="tab-pane" role="tabpanel" style="display: none;">
+      <div class="dashboard-grid">
+        
+        <!-- Left: Rapid Patient Symptom Reporting Form -->
+        <div class="card">
+          <div class="card-header">
+            <h2>🩺 <span id="hdr-symptom-form">ASHA Patient & Symptom Fast Reporter</span></h2>
+            <span class="alert-badge badge-safe">Offline-First Enabled</span>
+          </div>
+
+          <form id="symptom-report-form">
+            <div class="form-grid">
+              <div class="form-group">
+                <label id="lbl-patient-name">Patient Name / Identifier *</label>
+                <input type="text" id="patient-name" class="form-control" placeholder="e.g. Ramen Saikia" required>
+              </div>
+
+              <div class="form-group">
+                <label id="lbl-age-gender">Age & Gender *</label>
+                <div style="display: flex; gap: 0.5rem;">
+                  <input type="number" id="patient-age" class="form-control" placeholder="Age" min="1" max="110" style="width: 80px;" required>
+                  <select id="patient-gender" class="form-control" required>
+                    <option value="Female">Female</option>
+                    <option value="Male">Male</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label id="lbl-district">District *</label>
+                <select id="patient-district" class="form-control" required>
+                  <option value="Kamrup Rural">Kamrup Rural (Assam)</option>
+                  <option value="Majuli (River Island)">Majuli (River Island)</option>
+                  <option value="Cachar (Barak Valley)">Cachar (Barak Valley)</option>
+                  <option value="East Khasi Hills">East Khasi Hills (Meghalaya)</option>
+                  <option value="West Garo Hills">West Garo Hills (Meghalaya)</option>
+                  <option value="West Tripura">West Tripura (Tripura)</option>
+                  <option value="Aizawl">Aizawl (Mizoram)</option>
+                  <option value="Imphal West">Imphal West (Manipur)</option>
+                  <option value="Kohima">Kohima (Nagaland)</option>
+                  <option value="Papum Pare">Papum Pare (Arunachal)</option>
+                  <option value="Gangtok (East Sikkim)">Gangtok (Sikkim)</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label id="lbl-village">Village / Ward / Basti *</label>
+                <input type="text" id="patient-village" class="form-control" placeholder="e.g. Hajo Sualkuchi Sector" required>
+              </div>
+
+              <div class="form-group">
+                <label id="lbl-water-source">Primary Drinking Water Source *</label>
+                <select id="patient-water-source" class="form-control" required>
+                  <option value="Hajo Community Ring Well #3">Hajo Community Ring Well #3</option>
+                  <option value="Garmur Satra Tube Well">Garmur Satra Tube Well</option>
+                  <option value="Sohra Cherrapunjee Spring Intake">Sohra Cherrapunjee Spring Intake</option>
+                  <option value="Bishalgarh Community Pond (Pokhir)">Bishalgarh Community Pond (Pokhir)</option>
+                  <option value="Tura Rongram Stream Intake">Tura Rongram Stream Intake</option>
+                  <option value="Silchar Sonai JJM Piped Scheme">Silchar Sonai JJM Piped Scheme</option>
+                  <option value="Durtlang Mountain Reservoir">Durtlang Mountain Reservoir</option>
+                  <option value="Other Village Ring Well / Stream">Other Village Ring Well / Stream</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label id="lbl-onset">Onset of Symptoms</label>
+                <select id="patient-onset" class="form-control">
+                  <option value="1">Within last 24 hours (Acute)</option>
+                  <option value="2">2 - 3 days ago</option>
+                  <option value="4">4 - 7 days ago</option>
+                  <option value="8">More than a week</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 1.25rem;">
+              <label id="lbl-symptoms-select">Observed Clinical Symptoms (Check all that apply):</label>
+              <div class="pills-grid">
+                <label class="pill-checkbox">
+                  <input type="checkbox" name="symptom" value="Severe watery diarrhea" checked>
+                  <span>Severe Watery Diarrhea</span>
+                </label>
+                <label class="pill-checkbox">
+                  <input type="checkbox" name="symptom" value="Vomiting" checked>
+                  <span>Frequent Vomiting</span>
+                </label>
+                <label class="pill-checkbox">
+                  <input type="checkbox" name="symptom" value="High Fever / Chills">
+                  <span>High Step-ladder Fever</span>
+                </label>
+                <label class="pill-checkbox">
+                  <input type="checkbox" name="symptom" value="Severe Dehydration">
+                  <span>Dehydration / Dry Mouth</span>
+                </label>
+                <label class="pill-checkbox">
+                  <input type="checkbox" name="symptom" value="Rice-water stools">
+                  <span>Rice-Water Stools</span>
+                </label>
+                <label class="pill-checkbox">
+                  <input type="checkbox" name="symptom" value="Yellowing of eyes / Jaundice">
+                  <span>Jaundice / Yellow Eyes</span>
+                </label>
+                <label class="pill-checkbox">
+                  <input type="checkbox" name="symptom" value="Abdominal cramps">
+                  <span>Severe Stomach Cramps</span>
+                </label>
+                <label class="pill-checkbox">
+                  <input type="checkbox" name="symptom" value="Dark Urine / Fatigue">
+                  <span>Dark Tea-colored Urine</span>
+                </label>
+              </div>
+            </div>
+
+            <div style="display: flex; gap: 0.75rem; align-items: center;">
+              <button type="submit" class="btn btn-primary" id="btn-submit-report">
+                📤 <span id="txt-submit-report">Submit Field Report</span>
+              </button>
+              <span id="report-save-msg" style="font-size: 0.85rem; color: var(--color-safe); font-weight: 600;"></span>
+            </div>
+          </form>
+        </div>
+
+        <!-- Right: Rapid Water Testing Kit Scanner & Ingestion -->
+        <div class="card">
+          <div class="card-header">
+            <h2>🧪 <span id="hdr-water-kit">Field Rapid Water Test Kit Logger</span></h2>
+            <span class="alert-badge badge-moderate">H2S / Coliform Strip</span>
+          </div>
+
+          <form id="water-test-form">
+            <div class="form-group" style="margin-bottom: 0.85rem;">
+              <label>Select Water Point to Log Test:</label>
+              <select id="test-water-source-id" class="form-control" required>
+                <option value="ws-001">Hajo Community Ring Well #3 (Assam)</option>
+                <option value="ws-002">Garmur Satra Tube Well (Majuli Island)</option>
+                <option value="ws-003">Sohra Cherrapunjee Spring Intake (Meghalaya)</option>
+                <option value="ws-004">Bishalgarh Community Pond (Tripura)</option>
+                <option value="ws-005">Tura Rongram Stream Intake (Meghalaya)</option>
+                <option value="ws-006">Silchar Sonai JJM Piped Scheme (Assam)</option>
+                <option value="ws-007">Durtlang Mountain Reservoir (Mizoram)</option>
+                <option value="ws-008">Nambol River Bank Well (Manipur)</option>
+              </select>
+            </div>
+
+            <!-- Visual pH Strip Matcher -->
+            <div class="form-group" style="margin-bottom: 0.85rem;">
+              <label>pH Test Strip Color Match (Click matching swatch):</label>
+              <div class="strip-color-palette" id="ph-swatches">
+                <div class="strip-patch" style="background: #e11d48;" data-ph="5.5">5.5</div>
+                <div class="strip-patch" style="background: #ea580c;" data-ph="6.0">6.0</div>
+                <div class="strip-patch" style="background: #eab308;" data-ph="6.5">6.5</div>
+                <div class="strip-patch selected" style="background: #16a34a; color: #fff;" data-ph="7.0">7.0</div>
+                <div class="strip-patch" style="background: #0284c7; color: #fff;" data-ph="7.5">7.5</div>
+                <div class="strip-patch" style="background: #4f46e5; color: #fff;" data-ph="8.0">8.0</div>
+                <div class="strip-patch" style="background: #7e22ce; color: #fff;" data-ph="8.5">8.5</div>
+              </div>
+              <input type="hidden" id="kit-ph" value="7.0">
+            </div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label>Turbidity (NTU):</label>
+                <input type="number" id="kit-turbidity" class="form-control" value="8.5" step="0.1" min="0" max="200" required>
+              </div>
+
+              <div class="form-group">
+                <label>Coliform Bacteria / H2S Strip:</label>
+                <select id="kit-coliform" class="form-control">
+                  <option value="0">Negative (0 CFU - Safe Clear)</option>
+                  <option value="15">Mild (+15 CFU - Light Black)</option>
+                  <option value="45" selected>Moderate (+45 CFU - Dark Black)</option>
+                  <option value="120">High (+120 CFU - Jet Black / Odor)</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label>TDS (ppm):</label>
+                <input type="number" id="kit-tds" class="form-control" value="280" min="10" max="2500" required>
+              </div>
+
+              <div class="form-group">
+                <label>Free Residual Chlorine (ppm):</label>
+                <input type="number" id="kit-chlorine" class="form-control" value="0.05" step="0.01" min="0" max="5">
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary" id="btn-submit-water-test" style="width: 100%; justify-content: center; margin-top: 0.5rem;">
+              🔬 <span id="txt-submit-wqi">Compute WQI & Log Field Quality</span>
+            </button>
+          </form>
+
+          <!-- Live WQI result calculation box -->
+          <div id="wqi-live-result" class="prediction-result-box" style="display: none; margin-top: 1rem;">
+            <!-- Output populated by app.js -->
+          </div>
+
+          <!-- Community SOS Emergency Button -->
+          <div style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid rgba(255,255,255,0.08);">
+            <button id="btn-sos" class="btn btn-danger" style="width: 100%; justify-content: center; font-size: 0.95rem;">
+              🚨 <span id="txt-sos">COMMUNITY SOS: Report Water Contamination Surge</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Recent Field Reports Table -->
+      <div class="card">
+        <div class="card-header">
+          <h2>📋 <span id="hdr-recent-cases">Recent Community Case Submissions</span></h2>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Patient / ID</th>
+                <th>Age / Sex</th>
+                <th>Village & District</th>
+                <th>Water Source</th>
+                <th>Symptoms</th>
+                <th>Suspected Disease</th>
+                <th>Severity</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="reports-table-body">
+              <!-- Rendered via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: AI Outbreak Risk Simulator -->
+    <div id="tab-simulation" class="tab-pane" role="tabpanel" style="display: none;">
+      <div class="dashboard-grid">
+        
+        <!-- Left: Interactive Parameter Sliders -->
+        <div class="card">
+          <div class="card-header">
+            <h2>🧠 <span id="hdr-sim-controls">AI Outbreak Forecaster & Anomaly Simulator</span></h2>
+            <span class="alert-badge badge-high">NER ML Model Active</span>
+          </div>
+          <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 1.25rem;">
+            Adjust epidemiological parameters, monsoon rainfall, and water contamination levels to observe the AI model's real-time outbreak prediction, R0 transmission risk, and recommended medical stockpiles.
+          </p>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <span>7-Day Symptom Cases in Cluster:</span>
+              <span id="val-symptom-count" class="slider-val">22 Cases</span>
+            </div>
+            <input type="range" id="sim-symptom-count" min="1" max="100" value="22">
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <span>Water Turbidity (NTU):</span>
+              <span id="val-turbidity" class="slider-val">34.0 NTU</span>
+            </div>
+            <input type="range" id="sim-turbidity" min="0.5" max="120" step="0.5" value="34.0">
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <span>Fecal Coliform / Pathogen Load (CFU/100ml):</span>
+              <span id="val-coliform" class="slider-val">75 CFU</span>
+            </div>
+            <input type="range" id="sim-coliform" min="0" max="300" value="75">
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <span>7-Day Monsoon Rainfall (mm):</span>
+              <span id="val-rainfall" class="slider-val">180 mm</span>
+            </div>
+            <input type="range" id="sim-rainfall" min="0" max="400" value="180">
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <span>Flood Inundation Risk Index (0 - 1.0):</span>
+              <span id="val-flood" class="slider-val">0.65</span>
+            </div>
+            <input type="range" id="sim-flood" min="0" max="1" step="0.05" value="0.65">
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <span>Water pH:</span>
+              <span id="val-ph" class="slider-val">6.1</span>
+            </div>
+            <input type="range" id="sim-ph" min="4.5" max="9.5" step="0.1" value="6.1">
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <span>Vomiting to Diarrhea Ratio:</span>
+              <span id="val-vomiting" class="slider-val">0.60</span>
+            </div>
+            <input type="range" id="sim-vomiting" min="0.1" max="0.9" step="0.05" value="0.60">
+          </div>
+        </div>
+
+        <!-- Right: Model Output & Calculated Resource Deployment -->
+        <div class="card">
+          <div class="card-header">
+            <h2>📊 <span id="hdr-sim-results">AI Outbreak Risk Evaluation</span></h2>
+            <button id="btn-re-eval" class="btn btn-primary btn-sm">🔄 Recalculate</button>
+          </div>
+
+          <div id="sim-output-box" class="prediction-result-box" style="margin-top: 0;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="font-size: 0.85rem; color: var(--text-secondary);">Epidemic Threat Level:</span>
+              <span id="sim-badge" class="alert-badge badge-critical" style="font-size: 0.85rem; padding: 0.3rem 0.8rem;">CRITICAL EPIDEMIC</span>
+            </div>
+
+            <div class="risk-meter">
+              <div id="sim-risk-bar" class="risk-meter-bar" style="width: 88%; background: #ef4444;"></div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin: 1rem 0;">
+              <div style="background: rgba(0,0,0,0.25); padding: 0.75rem; border-radius: 8px;">
+                <p style="font-size: 0.75rem; color: var(--text-muted);">Suspected Primary Pathogen</p>
+                <h4 id="sim-disease" style="color: #38bdf8; font-size: 1.05rem;">Cholera (V. cholerae)</h4>
+              </div>
+              <div style="background: rgba(0,0,0,0.25); padding: 0.75rem; border-radius: 8px;">
+                <p style="font-size: 0.75rem; color: var(--text-muted);">Estimated R0 Transmission</p>
+                <h4 id="sim-r0" style="color: #f87171; font-size: 1.05rem;">R₀ = 2.45 (High Surge)</h4>
+              </div>
+            </div>
+
+            <h4 style="font-size: 0.9rem; margin-top: 1rem; margin-bottom: 0.5rem; color: var(--text-primary);">
+              📦 AI Recommended Medical & Water Relief Package:
+            </h4>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; font-size: 0.82rem;">
+              <div style="background: rgba(6, 182, 212, 0.1); border: 1px solid rgba(6, 182, 212, 0.2); padding: 0.5rem; border-radius: 6px;">
+                💧 ORS Sachets: <strong id="sim-ors" style="color: #38bdf8;">450 packets</strong>
+              </div>
+              <div style="background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.2); padding: 0.5rem; border-radius: 6px;">
+                🧪 Chlorine Tablets: <strong id="sim-chlorine" style="color: #fbbf24;">1,200 tabs</strong>
+              </div>
+              <div style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.2); padding: 0.5rem; border-radius: 6px;">
+                💉 IV Ringer Lactate: <strong id="sim-iv" style="color: #f87171;">150 bottles</strong>
+              </div>
+              <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.2); padding: 0.5rem; border-radius: 6px;">
+                🚐 Mobile Health Van: <strong id="sim-van" style="color: #34d399;">1 Dispatched</strong>
+              </div>
+            </div>
+
+            <button id="btn-quick-deploy" class="btn btn-primary" style="width: 100%; justify-content: center; margin-top: 1rem;">
+              🚚 Auto-Deploy Recommended Package to District Depot
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- TAB 4: Emergency Medical Supplies & Resource Logistics -->
+    <div id="tab-resources" class="tab-pane" role="tabpanel" style="display: none;">
+      <div class="card">
+        <div class="card-header">
+          <h2>📦 <span id="hdr-resources">Regional Medical Supply Depots & Inventory Status</span></h2>
+          <span class="alert-badge badge-safe">Jal Shakti & MoHFW Coordinated</span>
+        </div>
+
+        <div class="stats-grid" style="margin-bottom: 1.5rem;">
+          <div class="stat-card">
+            <div class="stat-icon emerald">💧</div>
+            <div class="stat-info">
+              <h3 id="res-ors">45,000</h3>
+              <p>ORS Sachets in Stock</p>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon amber">💊</div>
+            <div class="stat-info">
+              <h3 id="res-chlorine">12,000</h3>
+              <p>Halogen/Chlorine (100s)</p>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon red">💉</div>
+            <div class="stat-info">
+              <h3 id="res-iv">6,800</h3>
+              <p>IV Ringer Lactate 500ml</p>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon cyan">🔬</div>
+            <div class="stat-info">
+              <h3 id="res-kits">1,500</h3>
+              <p>Rapid H2S Water Kits</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="dashboard-grid">
+          <!-- Dispatch Form -->
+          <div style="background: rgba(15, 23, 42, 0.8); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.25rem;">
+            <h3 style="font-size: 1rem; margin-bottom: 1rem; color: var(--color-brand);">
+              🚚 Dispatch Emergency Health Consignment
+            </h3>
+            
+            <form id="resource-deploy-form">
+              <div class="form-group" style="margin-bottom: 0.75rem;">
+                <label>Target NER District:</label>
+                <select id="deploy-district" class="form-control" required>
+                  <option value="Kamrup Rural">Kamrup Rural (Assam)</option>
+                  <option value="Majuli (River Island)">Majuli Island (Assam)</option>
+                  <option value="Cachar (Barak Valley)">Cachar (Assam)</option>
+                  <option value="East Khasi Hills">East Khasi Hills (Meghalaya)</option>
+                  <option value="West Garo Hills">West Garo Hills (Meghalaya)</option>
+                  <option value="West Tripura">West Tripura (Tripura)</option>
+                  <option value="Aizawl">Aizawl (Mizoram)</option>
+                  <option value="Imphal West">Imphal West (Manipur)</option>
+                  <option value="Kohima">Kohima (Nagaland)</option>
+                  <option value="Papum Pare">Papum Pare (Arunachal Pradesh)</option>
+                  <option value="Gangtok (East Sikkim)">Gangtok (Sikkim)</option>
+                </select>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label>ORS Sachets:</label>
+                  <input type="number" id="deploy-ors" class="form-control" value="1000" min="50" step="50">
+                </div>
+                <div class="form-group">
+                  <label>Chlorine Tablets (100s):</label>
+                  <input type="number" id="deploy-chlorine" class="form-control" value="300" min="20" step="20">
+                </div>
+                <div class="form-group">
+                  <label>IV Ringer Lactate (500ml):</label>
+                  <input type="number" id="deploy-iv" class="form-control" value="100" min="10" step="10">
+                </div>
+                <div class="form-group">
+                  <label>Rapid Water Kits:</label>
+                  <input type="number" id="deploy-kits" class="form-control" value="25" min="5" step="5">
+                </div>
+              </div>
+
+              <button type="submit" class="btn btn-primary" style="margin-top: 0.5rem; width: 100%; justify-content: center;">
+                🚛 Confirm & Issue Supply Dispatch Order
+              </button>
+            </form>
+          </div>
+
+          <!-- Deployed Status List -->
+          <div style="background: rgba(15, 23, 42, 0.8); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.25rem;">
+            <h3 style="font-size: 1rem; margin-bottom: 1rem; color: var(--color-safe);">
+              📍 Current Active District Deployments
+            </h3>
+            <div id="deployed-list" style="display: flex; flex-direction: column; gap: 0.75rem;">
+              <!-- Rendered via JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 5: Multilingual Hygiene & Awareness Hub -->
+    <div id="tab-education" class="tab-pane" role="tabpanel" style="display: none;">
+      <div class="card">
+        <div class="card-header">
+          <h2>📢 <span id="hdr-education">Community Hygiene Awareness & Audio Prevention Guides</span></h2>
+          <span class="alert-badge badge-safe">8 NER Languages Supported</span>
+        </div>
+
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 1.25rem;">
+          Culturally tailored, voice-guided prevention instructions designed for ASHA workers and village community volunteers across Northeast India.
+        </p>
+
+        <div class="edu-grid" id="edu-cards-container">
+          <!-- Rendered via app.js with audio synthesis and local language translation -->
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Broadcast SMS & Advisory Modal -->
+  <div id="broadcast-modal" class="modal-overlay" role="dialog" aria-modal="true">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 style="color: var(--color-brand);">📢 Broadcast Emergency Outbreak SMS</h3>
+        <button class="modal-close" id="btn-close-modal">&times;</button>
+      </div>
+
+      <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 1rem;">
+        Sends automated cellular SMS alerts & WhatsApp notices to all registered ASHA workers, PHC Medical Officers, and village Gaonburhas (Headmen) in the affected cluster.
+      </p>
+
+      <form id="broadcast-form">
+        <input type="hidden" id="modal-alert-id">
+        
+        <div class="form-group" style="margin-bottom: 0.75rem;">
+          <label>Target Recipients:</label>
+          <select id="modal-target" class="form-control">
+            <option value="All ASHA Workers & District PHCs">All ASHA Workers & District PHCs (84 Active Numbers)</option>
+            <option value="Village Gaonburhas & Ward Volunteers">Village Gaonburhas & Ward Volunteers (32 Numbers)</option>
+            <option value="PHED Water Supply Engineers">PHED Water Supply Engineers & Pump Operators</option>
+          </select>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 1rem;">
+          <label>Emergency Advisory Text (English & Local Language):</label>
+          <textarea id="modal-message" class="form-control" rows="4" style="font-family: monospace; font-size: 0.85rem;"></textarea>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+          <button type="button" class="btn btn-secondary" id="btn-cancel-modal">Cancel</button>
+          <button type="submit" class="btn btn-danger" id="btn-confirm-broadcast">
+            🚀 Send Instant SMS Broadcast
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Custom Application Logic -->
+  <script src="js/app.js"></script>
+</body>
+</html>
