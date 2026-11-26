@@ -126,5 +126,3 @@ http://localhost:8000/docs
 
 ---
 
-## 🛡️ License & Acknowledgements
-Developed for the **Ministry of Development 
